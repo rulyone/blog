@@ -47,6 +47,24 @@ Full-stack blog with Spring Boot, HTMX, and Tailwind CSS.
         - (if hosted, you should use a SSH tunel, eg: ssh -L 3000:localhost:3000 your-user@youserver.com)
         - Recommended to change default admin password too, even though it's only accessed through a SSH tunel
 
+## Deployment
+
+Every push to `main` is tested and published as `ghcr.io/rulyone/blog:latest` by
+`.github/workflows/build.yml`. The image is also rebuilt every Saturday so that
+base-image patches arrive without a code change.
+
+On the host, a weekly systemd timer (see `deploy/`) pulls that image together
+with the Caddy, Postgres and Umami images, recreates the containers whose image
+changed, and puts the previous image back if the site stops answering.
+
+To deploy a merged change straight away, on the host:
+
+```bash
+git pull    # templates and static files are bind-mounted from this checkout
+systemctl start blog-image-update.service
+journalctl -u blog-image-update.service -n 20
+```
+
 ## Configuration OAuth2/OIDC
 
 ### GitHub

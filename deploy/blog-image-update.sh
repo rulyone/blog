@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# Pull newer builds of the image-based services and recreate only the
-# containers whose image changed. Runs weekly from blog-image-update.timer.
+# Pull newer builds of every service's image and recreate only the containers
+# whose image changed. Runs weekly from blog-image-update.timer.
 #
-# The app service is built from a local jar and is deliberately not touched.
+# The app image is published from main by .github/workflows/build.yml; the
+# others are upstream releases. To deploy a merged change without waiting for
+# the timer, run the service by hand (below).
 #
 # Install on the host:
 #   install -m 755 deploy/blog-image-update.sh /usr/local/sbin/blog-image-update
@@ -15,7 +17,7 @@ set -uo pipefail
 
 PROJECT_DIR="${PROJECT_DIR:-/root/blog}"
 SITE_HOST="${SITE_HOST:-quantumentangled.dev}"
-SERVICES=(caddy db umami-db umami)
+SERVICES=(caddy db umami-db umami app)
 
 cd "$PROJECT_DIR" || exit 1
 status=0
@@ -41,10 +43,21 @@ umami_ok() {
   curl -fsS -o /dev/null -m 8 http://127.0.0.1:3000/api/heartbeat
 }
 
-container_image() {
+# container_field <service> <format>: one field of the service's container.
+# -a so a container that is crash-looping on a bad image is still found.
+container_field() {
   local id
-  id=$(compose ps -q "$1" | head -1)
-  [ -n "$id" ] && docker inspect --format '{{.Image}}' "$id" 2>/dev/null
+  id=$(compose ps -a -q "$1" | head -1)
+  [ -n "$id" ] && docker inspect --format "$2" "$id" 2>/dev/null
+}
+
+container_image() { container_field "$1" '{{.Image}}'; }
+
+# roll_back <service> <image ref> <previous image id>: point the tag back at
+# the previous image and recreate the container from it.
+roll_back() {
+  log "ERROR: site not answering after the update; rolling $1 back"
+  docker tag "$3" "$2" && compose up -d --no-build "$1" >/dev/null 2>&1
 }
 
 declare -A before
@@ -85,22 +98,26 @@ else
   log "new image for: ${changed[*]}"
 fi
 
-# The site has to answer through Caddy. Try the cheap recoveries in order.
-if wait_for 30 site_ok; then
+# The site has to answer through Caddy. Try the cheap recoveries in order: put
+# back the previous caddy and app images, then restart the app. A new app
+# container needs about a minute on this host before it answers.
+if wait_for 45 site_ok; then
   log "site answers 200 through caddy"
 else
   status=1
   if [ -n "$old_caddy" ] && [ "$old_caddy" != "$new_caddy" ]; then
-    log "ERROR: site not answering after the update; rolling caddy back"
-    docker tag "$old_caddy" "$caddy_ref"
-    compose up -d --no-build caddy >/dev/null 2>&1
+    roll_back caddy "$caddy_ref" "$old_caddy"
   fi
-  if wait_for 15 site_ok; then
+  app_ref=$(container_field app '{{.Config.Image}}')
+  if [ -n "${before[app]}" ] && [ -n "$app_ref" ] && [ "${before[app]}" != "$(container_image app)" ]; then
+    roll_back app "$app_ref" "${before[app]}"
+  fi
+  if wait_for 30 site_ok; then
     log "site recovered"
   else
     log "ERROR: site still not answering; restarting the app once"
     compose restart app >/dev/null 2>&1
-    if wait_for 40 site_ok; then
+    if wait_for 30 site_ok; then
       log "site recovered after app restart"
     else
       log "ERROR: site is DOWN, manual attention needed"

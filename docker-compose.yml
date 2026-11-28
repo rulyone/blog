@@ -28,6 +28,10 @@ services:
       - blognet
 
   app:
+    # Published from main by .github/workflows/build.yml and pulled on the host
+    # by the weekly image update. For development, `docker compose up --build`
+    # still builds it from the local jar; do not pass --build on the host.
+    image: ghcr.io/rulyone/blog:latest
     build: .
     restart: unless-stopped
     logging: *default-logging
