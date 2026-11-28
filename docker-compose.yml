@@ -1,9 +1,17 @@
 version: '3.8'
 
+# Docker's json-file driver never rotates by default, so cap container logs.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   db:
     image: postgres:17
     restart: always
+    logging: *default-logging
     environment:
       - POSTGRES_USER
       - POSTGRES_PASSWORD
@@ -15,11 +23,17 @@ services:
 
   app:
     build: .
+    restart: unless-stopped
+    logging: *default-logging
     depends_on:
       - db
     ports:
-      - "8080:8080"
+      # Loopback only: public traffic reaches the app through Caddy on blognet.
+      - "127.0.0.1:8080:8080"
     environment:
+      # Explicit heap cap for a small host; exit on heap exhaustion so the
+      # restart policy brings the app back instead of leaving it hung.
+      - "JAVA_TOOL_OPTIONS=-Xmx256m -XX:+ExitOnOutOfMemoryError"
       - BLOG_UPLOAD-DIR
       - SPRING_DATASOURCE_URL
       - SPRING_DATASOURCE_USERNAME
@@ -54,6 +68,7 @@ services:
   caddy:
     image: caddy:latest
     restart: unless-stopped
+    logging: *default-logging
     ports:
       - "80:80"
       - "443:443"
@@ -67,6 +82,7 @@ services:
   umami-db:
     image: postgres:17
     restart: always
+    logging: *default-logging
     environment:
       POSTGRES_DB: umami
       POSTGRES_USER: umami
@@ -77,19 +93,28 @@ services:
       - blognet
 
   umami:
-    image: ghcr.io/umami-software/umami:postgresql-latest
-    restart: always
+    # Pinned on purpose: a floating tag silently stays on whatever build was
+    # first pulled. Bump this tag when Umami ships security releases.
+    image: ghcr.io/umami-software/umami:3.5.0
+    # Not "always": that restarts a manually stopped container on reboot.
+    restart: unless-stopped
+    logging: *default-logging
+    # Hard ceiling (RAM, then RAM+swap) so analytics can never starve the
+    # blog on a small host. Idle usage is ~190 MiB.
+    mem_limit: 384m
+    memswap_limit: 512m
     depends_on:
       - umami-db
     environment:
       DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD}@umami-db:5432/umami
-      DATABASE_TYPE: postgresql
       APP_SECRET: ${UMAMI_APP_SECRET}
       HOSTNAME: ${UMAMI_HOSTNAME}
     networks:
       - blognet
     ports:
-      - "3000:3000"
+      # Loopback only: Caddy serves /script.js and /api/send publicly. Reach
+      # the dashboard with: ssh -L 3000:127.0.0.1:3000 <server>
+      - "127.0.0.1:3000:3000"
 
 volumes:
   postgres-data:
