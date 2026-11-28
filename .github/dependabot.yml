@@ -1,14 +1,21 @@
-# Dependabot keeps the application's Gradle dependencies current.
+# Dependabot keeps the application's Gradle dependencies and the workflow's
+# actions current.
 #
 # Two things happen:
-#   - Security updates (enabled in the repository settings) open a pull request
-#     as soon as a dependency has a published vulnerability.
-#   - The weekly version update below groups routine minor and patch bumps
-#     into a single pull request.
+#   - Security alerts cover the whole dependency tree, which
+#     .github/workflows/build.yml submits to GitHub (the versions Spring Boot
+#     manages do not appear in build.gradle). Where the fix is a version
+#     declared in build.gradle, security updates (enabled in the repository
+#     settings) open a pull request for it straight away.
+#   - The weekly version updates below group routine bumps into one pull
+#     request per ecosystem.
 #
-# Major versions are left out of the weekly run because they usually need code
-# changes (for example a new Spring Boot generation). Security updates are not
-# affected by that rule.
+# Gradle major versions are left out of the weekly run because they usually
+# need code changes (for example a new Spring Boot generation). Security
+# updates are not affected by that rule.
+#
+# Actions are pinned to a commit in the workflow; Dependabot moves the pin and
+# the version comment next to it.
 #
 # Container images are not listed here: their tags float within a major
 # version and the host pulls newer builds weekly (see deploy/).
@@ -29,3 +36,13 @@ updates:
       - dependency-name: "*"
         update-types:
           - "version-update:semver-major"
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    groups:
+      actions:
+        patterns:
+          - "*"
