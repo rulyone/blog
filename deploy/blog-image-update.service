@@ -1,0 +1,11 @@
+[Unit]
+Description=Pull newer images for the blog stack and recreate changed containers
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Environment=HOME=/root
+ExecStart=/usr/local/sbin/blog-image-update
+TimeoutStartSec=30min

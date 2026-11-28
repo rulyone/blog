@@ -1,0 +1,31 @@
+# Dependabot keeps the application's Gradle dependencies current.
+#
+# Two things happen:
+#   - Security updates (enabled in the repository settings) open a pull request
+#     as soon as a dependency has a published vulnerability.
+#   - The weekly version update below groups routine minor and patch bumps
+#     into a single pull request.
+#
+# Major versions are left out of the weekly run because they usually need code
+# changes (for example a new Spring Boot generation). Security updates are not
+# affected by that rule.
+#
+# Container images are not listed here: their tags float within a major
+# version and the host pulls newer builds weekly (see deploy/).
+version: 2
+updates:
+  - package-ecosystem: "gradle"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types:
+          - "minor"
+          - "patch"
+    ignore:
+      - dependency-name: "*"
+        update-types:
+          - "version-update:semver-major"

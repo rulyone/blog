@@ -1,5 +1,11 @@
 version: '3.8'
 
+# Image tags float within a major version on purpose: a weekly timer on the
+# host (deploy/blog-image-update.*) pulls newer builds and recreates only the
+# containers whose image changed, so security patches arrive without a deploy.
+# Postgres stays on the bookworm variant so the C library, and with it text
+# collation, does not change underneath existing indexes.
+
 # Docker's json-file driver never rotates by default, so cap container logs.
 x-logging: &default-logging
   driver: json-file
@@ -9,7 +15,7 @@ x-logging: &default-logging
 
 services:
   db:
-    image: postgres:17
+    image: postgres:17-bookworm
     restart: always
     logging: *default-logging
     environment:
@@ -66,7 +72,7 @@ services:
       - blognet
 
   caddy:
-    image: caddy:latest
+    image: caddy:2
     restart: unless-stopped
     logging: *default-logging
     ports:
@@ -80,7 +86,7 @@ services:
       - blognet
 
   umami-db:
-    image: postgres:17
+    image: postgres:17-bookworm
     restart: always
     logging: *default-logging
     environment:
@@ -93,9 +99,9 @@ services:
       - blognet
 
   umami:
-    # Pinned on purpose: a floating tag silently stays on whatever build was
-    # first pulled. Bump this tag when Umami ships security releases.
-    image: ghcr.io/umami-software/umami:3.5.0
+    # Major-version tag, kept current by the weekly image update. Without that
+    # timer a floating tag silently stays on whatever build was first pulled.
+    image: ghcr.io/umami-software/umami:3
     # Not "always": that restarts a manually stopped container on reboot.
     restart: unless-stopped
     logging: *default-logging
