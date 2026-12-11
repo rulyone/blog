@@ -1,6 +1,6 @@
 plugins {
 	id 'java'
-	id 'org.springframework.boot' version '3.5.3'
+	id 'org.springframework.boot' version '3.5.16'
 	id 'io.spring.dependency-management' version '1.1.7'
 }
 
@@ -17,6 +17,15 @@ repositories {
 	mavenCentral()
 }
 
+// Security pins. Spring Boot 3.5.16 is the last release of the 3.5 line, and
+// these four libraries have fixes newer than the versions it manages. Each pin
+// stays on the same minor line Boot chose. Remove them when moving to a Spring
+// Boot release that manages these versions or newer ones.
+ext['tomcat.version'] = '10.1.63'
+ext['jackson-bom.version'] = '2.21.9'
+ext['postgresql.version'] = '42.7.15'
+ext['log4j2.version'] = '2.25.6'
+
 dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-data-jpa'
 	implementation 'org.springframework.boot:spring-boot-starter-oauth2-client'
@@ -24,7 +33,7 @@ dependencies {
 	implementation 'org.springframework.boot:spring-boot-starter-web'
 	implementation 'org.springframework.boot:spring-boot-starter-thymeleaf'
 	implementation 'org.springframework.boot:spring-boot-starter-mail'
-	implementation 'io.github.wimdeblauwe:htmx-spring-boot:4.0.1'
+	implementation 'io.github.wimdeblauwe:htmx-spring-boot:4.0.3'
 	implementation 'org.flywaydb:flyway-core'
 	implementation 'org.flywaydb:flyway-database-postgresql'
 	testImplementation 'org.springframework.boot:spring-boot-starter-test'
@@ -34,10 +43,10 @@ dependencies {
 	runtimeOnly 'com.h2database:h2'           
 	implementation 'org.springframework.boot:spring-boot-starter-actuator'
 	developmentOnly("org.springframework.boot:spring-boot-devtools")
-	implementation 'org.commonmark:commonmark:0.25.0'
+	implementation 'org.commonmark:commonmark:0.33.0'
 	implementation 'org.thymeleaf.extras:thymeleaf-extras-springsecurity6'
 	implementation 'org.springframework.boot:spring-boot-starter-validation'
-	implementation 'com.bucket4j:bucket4j-core:8.7.1'
+	implementation 'com.bucket4j:bucket4j-core:8.10.1'
 }
 
 tasks.named('test') {
