@@ -3,6 +3,17 @@ www.quantumentangled.dev {
 }
 
 quantumentangled.dev {
+    # Apply to every response for this host
+    header {
+        defer
+        -X-Frame-Options
+        -Content-Security-Policy
+        X-Frame-Options "SAMEORIGIN"
+        Content-Security-Policy "frame-ancestors 'self'"
+        X-Debug "caddy-applied"
+    }
+
+    # Then proxy to your app
     reverse_proxy app:8080
 }
 

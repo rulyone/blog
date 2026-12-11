@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <title th:text="${post.title}">Post</title>
+    <th:block
+        th:replace="~{fragments/social :: meta(${post.title}, ${previewDescription}, ${previewImage}, 'article')}"></th:block>
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="stylesheet" th:href="@{/css/styles.css}" />
     <link rel="stylesheet" th:href="@{/css/animations.css}" />

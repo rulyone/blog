@@ -3,6 +3,7 @@ package dev.quantumentangled.blog.controllers;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -23,9 +24,11 @@ import org.springframework.web.server.ResponseStatusException;
 
 import dev.quantumentangled.blog.entities.BlogComment;
 import dev.quantumentangled.blog.entities.BlogPost;
+import dev.quantumentangled.blog.portfolio.PortfolioProject;
 import dev.quantumentangled.blog.repositories.BlogCommentRepository;
 import dev.quantumentangled.blog.repositories.BlogPostRepository;
 import dev.quantumentangled.blog.services.MarkdownService;
+import dev.quantumentangled.blog.services.SocialPreviewService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -36,15 +39,18 @@ public class WebController {
     private final BlogPostRepository postRepository;
     private final BlogCommentRepository commentRepository;
     private final MarkdownService markdownService;
+    private final SocialPreviewService socialPreview;
 
     private final int DEFAULT_PAGE_SIZE = 1;
 
     private final RequestCache requestCache = new HttpSessionRequestCache();
 
-    public WebController(BlogPostRepository postRepository, BlogCommentRepository commentRepository, MarkdownService markdownService) {
+    public WebController(BlogPostRepository postRepository, BlogCommentRepository commentRepository,
+            MarkdownService markdownService, SocialPreviewService socialPreview) {
         this.postRepository = postRepository;
         this.commentRepository = commentRepository;
         this.markdownService = markdownService;
+        this.socialPreview = socialPreview;
     }
 
     @GetMapping("/")
@@ -127,6 +133,8 @@ public class WebController {
         model.addAttribute("post", post);
         model.addAttribute("htmlContent", htmlContent);
         model.addAttribute("comments", comments);
+        model.addAttribute("previewDescription", socialPreview.describe(htmlContent));
+        model.addAttribute("previewImage", socialPreview.imageFor(htmlContent));
 
         if (authentication == null) {
             requestCache.saveRequest(request, response);
@@ -174,7 +182,11 @@ public class WebController {
     }
     
     @GetMapping("/portfolio")
-    public String portfolio() {
+    public String portfolio(Model model) {
+        model.addAttribute("projects", PortfolioProject.ALL);
+        model.addAttribute("previewDescription", "A selection of my software engineering projects: "
+                + PortfolioProject.ALL.stream().map(PortfolioProject::title).collect(Collectors.joining(", "))
+                + ".");
         return "portfolio";
     }
     
