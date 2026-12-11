@@ -9,6 +9,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.HeadersConfigurer;
 import org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.SavedRequestAwareAuthenticationSuccessHandler;
@@ -43,9 +44,14 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http, ProfileCompletionFilter profileCompletionFilter) throws Exception {
 
         http
+            .headers(h -> h
+                .frameOptions(HeadersConfigurer.FrameOptionsConfig::sameOrigin)
+                .contentSecurityPolicy(csp -> csp.policyDirectives("frame-ancestors 'self'"))
+            )
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/", "/static/**", "/login", "/logout", 
                     "/viewpost/**", "/portfolio", "/posts/**",
+                    "/index.html", "/biografia.html", "/assets/**",
                     "/spatialindex", "/touchme-joystick/**", "/touchme-joystick",
                     "/uploads/**", "/css/**", "/img/**", "/js/**").permitAll()
                 .requestMatchers("/writepost", "/posts/*/edit").hasRole("AUTHOR")
