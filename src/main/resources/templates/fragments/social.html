@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <!--
+        Link preview tags (Open Graph), read by LinkedIn, Slack, WhatsApp and others
+        when a page's link is shared. Include in a page's <head>:
+
+        <th:block th:replace="~{fragments/social :: meta(${title}, ${description}, ${image}, 'article')}"></th:block>
+
+        image is a site path such as /img/og-default.jpg, or an absolute URL. Previews
+        want a JPEG, PNG or GIF of about 1200x627. siteUrl and pageUrl come from
+        GlobalControllerAdvice.
+    -->
+    <th:block th:fragment="meta(title, description, image, type)">
+        <meta name="description" th:content="${description}" />
+        <meta property="og:site_name" content="Quantum Entangled" />
+        <meta property="og:type" th:content="${type}" />
+        <meta property="og:title" th:content="${title}" />
+        <meta property="og:description" th:content="${description}" />
+        <meta property="og:url" th:content="${pageUrl}" />
+        <meta property="og:image" th:content="${#strings.startsWith(image, 'http') ? image : siteUrl + image}" />
+        <meta name="twitter:card" content="summary_large_image" />
+    </th:block>
+</head>
+
+</html>
