@@ -38,6 +38,7 @@ public class ProfileCompletionFilter implements Filter {
         "/css/",
         "/img/",
         "/js/",
+        "/audio/",
         "/error",
         "/favicon.ico"
     );
