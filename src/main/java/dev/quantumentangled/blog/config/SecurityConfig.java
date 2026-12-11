@@ -53,7 +53,7 @@ public class SecurityConfig {
                     "/viewpost/**", "/portfolio", "/posts/**",
                     "/index.html", "/biografia.html", "/assets/**",
                     "/spatialindex", "/touchme-joystick/**", "/touchme-joystick",
-                    "/uploads/**", "/css/**", "/img/**", "/js/**").permitAll()
+                    "/uploads/**", "/css/**", "/img/**", "/js/**", "/audio/**").permitAll()
                 .requestMatchers("/writepost", "/posts/*/edit").hasRole("AUTHOR")
                 .anyRequest().authenticated()                
             )

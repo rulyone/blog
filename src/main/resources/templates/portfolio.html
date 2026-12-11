@@ -68,6 +68,24 @@
                             <p class="text-gray-600 leading-relaxed mb-4" th:text="${project.description}">Project
                                 description goes here...</p>
 
+                            <!-- Audio example (optional). preload="none": the file is fetched only on play -->
+                            <figure th:if="${project.audio != null}"
+                                class="mb-4 rounded-lg border border-gray-200 bg-slate-50 p-3">
+                                <figcaption class="flex items-center gap-2 text-sm font-medium text-gray-700 mb-2">
+                                    <svg class="w-4 h-4 text-blue-600" fill="none" stroke="currentColor"
+                                        viewBox="0 0 24 24" aria-hidden="true">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                                            d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zM9 10l12-3">
+                                        </path>
+                                    </svg>
+                                    <span th:text="${project.audio.label}">Example track</span>
+                                </figcaption>
+                                <audio controls preload="none" class="block w-full h-10"
+                                    th:src="@{${project.audio.url}}" th:attr="aria-label=${project.audio.label}">
+                                    <a th:href="@{${project.audio.url}}">Download the example (MP3)</a>
+                                </audio>
+                            </figure>
+
                             <!-- Tech Stack -->
                             <div class="flex flex-wrap gap-2 mt-auto">
                                 <span th:each="tech : ${project.technologies}"

@@ -7,6 +7,9 @@ import java.util.List;
  * few times a year, so it lives in code rather than in the database.
  *
  * Images are 960x600 WebP files under static/img/portfolio, kept below ~50 KB.
+ * Audio files live under static/audio and are only downloaded when played.
+ *
+ * @param audio an example to play from the card, or null for none
  */
 public record PortfolioProject(
         String title,
@@ -16,7 +19,18 @@ public record PortfolioProject(
         String imageUrl,
         String imageAlt,
         List<String> technologies,
-        List<Link> links) {
+        List<Link> links,
+        Audio audio) {
+
+    /** A card without an audio example. */
+    public PortfolioProject(String title, String period, String kind, String description,
+            String imageUrl, String imageAlt, List<String> technologies, List<Link> links) {
+        this(title, period, kind, description, imageUrl, imageAlt, technologies, links, null);
+    }
+
+    /** An MP3 played from the card, with the caption shown above the player. */
+    public record Audio(String label, String url) {
+    }
 
     /**
      * @param stars GitHub star count shown beside the link, or null to show none.
@@ -46,7 +60,8 @@ public record PortfolioProject(
                     "CoComposer plugin window: a grid of six layers, from piano arpeggio to theme, across "
                             + "the sections of a modern piano piece",
                     List.of("C++", "JUCE 8", "WebView UI", "Python", "AI", "Claude Agent SDK"),
-                    List.of()),
+                    List.of(),
+                    new Audio("Example track made with CoComposer", "/audio/cocomposer/example.mp3")),
             new PortfolioProject(
                     "Simple ReAct Agent",
                     "2026",
