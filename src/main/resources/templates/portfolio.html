@@ -40,64 +40,75 @@
                 </div>
 
                 <!-- Projects Grid -->
-                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                    <!-- Project Card Template -->
-                    <div th:each="project : ${projects}"
-                        class="bg-white rounded-lg shadow-sm overflow-hidden transition-all duration-200 hover:shadow-xl hover:-translate-y-1">
-                        <!-- Project Image/Preview -->
-                        <div class="h-48 bg-gradient-to-br from-blue-400 to-blue-600 relative overflow-hidden">
-                            <img th:if="${project.imageUrl}" th:src="${project.imageUrl}" th:alt="${project.title}"
-                                class="w-full h-full object-cover" />
-                            <div th:unless="${project.imageUrl}" class="flex items-center justify-center h-full">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Project Card: data comes from PortfolioProject.ALL -->
+                    <article th:each="project : ${projects}"
+                        class="bg-white rounded-lg shadow-sm overflow-hidden flex flex-col transition-all duration-200 hover:shadow-xl hover:-translate-y-1">
+                        <!-- Project Image (960x600, 16:10) -->
+                        <div class="aspect-[16/10] bg-slate-100 border-b border-gray-200 overflow-hidden">
+                            <img th:if="${project.imageUrl}" th:src="@{${project.imageUrl}}"
+                                th:alt="${project.imageAlt}" width="960" height="600" loading="lazy"
+                                decoding="async" class="w-full h-full object-cover object-top" />
+                            <div th:unless="${project.imageUrl}"
+                                class="flex items-center justify-center h-full bg-gradient-to-br from-blue-400 to-blue-600">
                                 <span class="text-white text-6xl font-bold opacity-20"
                                     th:text="${#strings.substring(project.title, 0, 1)}">P</span>
                             </div>
                         </div>
 
                         <!-- Project Content -->
-                        <div class="p-6">
-                            <h3 class="text-xl font-bold text-slate-800 mb-2" th:text="${project.title}">Project Title
-                            </h3>
-                            <p class="text-gray-600 mb-4 line-clamp-3" th:text="${project.description}">Project
+                        <div class="p-6 flex flex-col flex-1">
+                            <p class="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-1">
+                                <span th:text="${project.period}">2026</span>
+                                <span aria-hidden="true">&middot;</span>
+                                <span th:text="${project.kind}">Open source</span>
+                            </p>
+                            <h2 class="text-xl font-bold text-slate-800 mb-2" th:text="${project.title}">Project Title
+                            </h2>
+                            <p class="text-gray-600 leading-relaxed mb-4" th:text="${project.description}">Project
                                 description goes here...</p>
 
                             <!-- Tech Stack -->
-                            <div class="flex flex-wrap gap-2 mb-4">
+                            <div class="flex flex-wrap gap-2 mt-auto">
                                 <span th:each="tech : ${project.technologies}"
                                     class="px-3 py-1 bg-blue-100 text-blue-700 text-xs font-semibold rounded-full"
                                     th:text="${tech}">Technology</span>
                             </div>
 
                             <!-- Project Links -->
-                            <div class="flex gap-4">
-                                <a th:if="${project.githubUrl}" th:href="${project.githubUrl}" target="_blank"
+                            <p th:if="${#lists.isEmpty(project.links)}" class="mt-4 text-sm text-gray-500">Source not
+                                public</p>
+                            <div th:unless="${#lists.isEmpty(project.links)}" class="flex flex-wrap gap-4 mt-4">
+                                <a th:each="link : ${project.links}" th:href="@{${link.url}}" target="_blank"
+                                    rel="noopener"
                                     class="flex items-center gap-2 text-gray-700 hover:text-blue-600 transition-colors duration-200">
-                                    <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+                                    <svg th:if="${link.github()}" class="w-5 h-5" fill="currentColor"
+                                        viewBox="0 0 24 24" aria-hidden="true">
                                         <path
                                             d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
                                     </svg>
-                                    <span class="text-sm font-medium">GitHub</span>
-                                </a>
-                                <a th:if="${project.liveUrl}" th:href="${project.liveUrl}" target="_blank"
-                                    class="flex items-center gap-2 text-gray-700 hover:text-blue-600 transition-colors duration-200">
-                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                    <svg th:unless="${link.github()}" class="w-5 h-5" fill="none"
+                                        stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
                                             d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14">
                                         </path>
                                     </svg>
-                                    <span class="text-sm font-medium">Live Demo</span>
-                                </a>
-                                <a th:if="${project.detailsUrl}" th:href="${project.detailsUrl}"
-                                    class="flex items-center gap-2 text-gray-700 hover:text-blue-600 transition-colors duration-200">
-                                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
-                                            d="M9 5l7 7-7 7"></path>
-                                    </svg>
-                                    <span class="text-sm font-medium">Details</span>
+                                    <span class="text-sm font-medium" th:text="${link.label}">GitHub</span>
+                                    <span th:if="${link.stars != null}"
+                                        class="flex items-center gap-1 text-sm text-gray-500"
+                                        th:title="${link.stars + ' GitHub stars'}">
+                                        <svg class="w-4 h-4 text-amber-400" fill="currentColor" viewBox="0 0 20 20"
+                                            aria-hidden="true">
+                                            <path
+                                                d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
+                                        </svg>
+                                        <span th:text="${link.stars}">119</span>
+                                        <span class="sr-only">GitHub stars</span>
+                                    </span>
                                 </a>
                             </div>
                         </div>
-                    </div>
+                    </article>
                 </div>
 
                 <!-- Skills Section -->

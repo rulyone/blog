@@ -23,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import dev.quantumentangled.blog.entities.BlogComment;
 import dev.quantumentangled.blog.entities.BlogPost;
+import dev.quantumentangled.blog.portfolio.PortfolioProject;
 import dev.quantumentangled.blog.repositories.BlogCommentRepository;
 import dev.quantumentangled.blog.repositories.BlogPostRepository;
 import dev.quantumentangled.blog.services.MarkdownService;
@@ -174,7 +175,8 @@ public class WebController {
     }
     
     @GetMapping("/portfolio")
-    public String portfolio() {
+    public String portfolio(Model model) {
+        model.addAttribute("projects", PortfolioProject.ALL);
         return "portfolio";
     }
     
