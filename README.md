@@ -47,6 +47,25 @@ Full-stack blog with Spring Boot, HTMX, and Tailwind CSS.
         - (if hosted, you should use a SSH tunel, eg: ssh -L 3000:localhost:3000 your-user@youserver.com)
         - Recommended to change default admin password too, even though it's only accessed through a SSH tunel
 
+## Styles
+
+The pages are styled with Tailwind classes. The rules for them are in
+`src/main/resources/static/css/tailwind.css`, which is built from the templates
+and committed, because production serves static files straight from the
+repository checkout.
+
+After adding or changing class names in a template, rebuild the file and commit
+it with the template (needs Node.js):
+
+```bash
+tailwind/build.sh
+```
+
+A class that is in no template gets no rule. That includes classes typed into
+the body of a post: list those under `safelist` in `tailwind/tailwind.config.js`
+and rebuild. The `styles` job in `.github/workflows/build.yml` fails when the
+committed file does not match the templates.
+
 ## Deployment
 
 Every push to `main` is tested and published as `ghcr.io/rulyone/blog:latest` by

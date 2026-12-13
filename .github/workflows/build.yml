@@ -95,6 +95,27 @@ jobs:
           docker push "$IMAGE:sha-${GITHUB_SHA::12}"
           docker push "$IMAGE:latest"
 
+  # The pages get their Tailwind rules from a stylesheet that is built from the
+  # templates and committed, because production serves static files from its
+  # checkout. This fails when a template uses a class the committed file was
+  # not rebuilt for. It is its own job so that the npm download runs with a
+  # read-only token, away from the one that publishes the image.
+  styles:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Rebuild the stylesheet and compare it with the committed one
+        run: |
+          node --version
+          tailwind/build.sh
+          git diff --exit-code -- src/main/resources/static/css/tailwind.css
+
   # Reports the fully resolved dependency tree to GitHub. Most versions are
   # managed by Spring Boot and never appear in build.gradle, so without this
   # Dependabot alerts have nothing to match against.

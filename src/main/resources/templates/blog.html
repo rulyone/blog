@@ -13,8 +13,8 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/components/prism-core.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/prism/1.29.0/plugins/autoloader/prism-autoloader.min.js"></script>
     <script src="https://unpkg.com/htmx.org@1.9.2"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
     <style th:replace="~{fragments/navigation :: nav-styles}"></style>
+    <th:block th:replace="~{fragments/head :: site}"></th:block>
     <div th:replace="fragments/analytics :: umami-analytics"></div>
 </head>
 <body class="font-sans bg-gray-50 text-gray-900">
@@ -30,45 +30,37 @@
                 
         <!-- Content Container -->
         <div class="p-4 md:p-8">
-            <div class="max-w-7xl mx-auto">
-                <!-- Initial posts -->
-                <div th:each="post : ${posts}">
-                    <article class="bg-white p-6 md:p-8 mb-6 rounded-lg shadow-sm">
-                        <a th:href="@{/viewpost/{id}/{slug}(id=${post.id}, slug=${post.slug})}"
-                           class="block no-underline text-inherit transition-colors duration-200 hover:text-blue-500">
-                            <h2 th:text="${post.title}"
-                                class="text-3xl md:text-4xl font-bold text-slate-800 mb-2 border-l-4 border-blue-500 pl-4 transition-all duration-200 hover:border-l-8 hover:text-blue-600 hover:pl-6">
-                                Title</h2>
+            <div class="max-w-3xl mx-auto">
+                <!-- Who writes here, for a visitor who lands on the home page -->
+                <section class="bg-white p-6 md:p-8 mb-6 rounded-lg shadow-sm">
+                    <h1 class="text-2xl md:text-3xl font-bold text-slate-800 mb-3">Hi, I'm Pablo Martinez</h1>
+                    <p class="text-lg text-gray-700 leading-relaxed mb-3">
+                        Solutions architect and hands-on technical lead in Santiago, Chile. I have been building
+                        software for more than 15 years, first as a founding engineer at a startup and then as an
+                        architect in large companies. These days I build with agentic AI.
+                    </p>
+                    <p class="text-gray-600 leading-relaxed mb-5">
+                        I write here about software engineering and the things I'm working on. I'm open to new
+                        roles, remote or hybrid in Santiago.
+                    </p>
+                    <div class="flex flex-wrap gap-3">
+                        <a th:href="@{/portfolio}"
+                           class="inline-flex items-center px-4 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 transition-colors duration-200">
+                            See my portfolio
                         </a>
-                        <div class="text-sm text-gray-500 mb-4">
-                            <time th:replace="~{fragments/post-date :: date(${post.createdAt})}"></time>
-                        </div>
-                        <div class="leading-relaxed content prose prose-lg max-w-none" th:utext="${post.htmlContent}">Markdown rendered content</div>
-                    </article>
-                </div>
-                <!-- Infinite scroll trigger -->
-                <div th:if="${hasNext}"
-                    hx-get="/posts"
-                    th:hx-get="@{/posts(page=${nextPage})}"
-                    hx-trigger="revealed"
-                    hx-swap="outerHTML"
-                    hx-indicator="#loading-indicator">
-                    <!-- Loading indicator -->
-                    <div id="loading-indicator" class="htmx-indicator">
-                        <div class="bg-white p-6 md:p-8 mb-6 rounded-lg shadow-sm animate-pulse">
-                            <div class="h-8 bg-gray-200 rounded w-3/4 mb-4"></div>
-                            <div class="h-4 bg-gray-200 rounded w-1/4 mb-4"></div>
-                            <div class="space-y-2">
-                                <div class="h-4 bg-gray-200 rounded"></div>
-                                <div class="h-4 bg-gray-200 rounded w-5/6"></div>
-                            </div>
-                        </div>
+                        <a href="https://www.linkedin.com/in/pablo-martinez-vargas-15070b4a/" target="_blank" rel="me noopener"
+                           class="inline-flex items-center px-4 py-2 rounded-lg border border-gray-300 text-gray-700 font-medium hover:border-blue-500 hover:text-blue-600 transition-colors duration-200">
+                            LinkedIn
+                        </a>
+                        <a href="https://github.com/rulyone" target="_blank" rel="me noopener"
+                           class="inline-flex items-center px-4 py-2 rounded-lg border border-gray-300 text-gray-700 font-medium hover:border-blue-500 hover:text-blue-600 transition-colors duration-200">
+                            GitHub
+                        </a>
                     </div>
-                </div>
-                <!-- End message when no more posts -->
-                <div th:unless="${hasNext}" class="text-center py-8 text-gray-500">
-                    <p class="text-lg">You have reached the end of blog posts.</p>
-                </div>
+                </section>
+
+                <!-- First page of the post list. The rest load on scroll. -->
+                <th:block th:replace="~{fragments/posts :: postList}"></th:block>
             </div>
         </div>
     </div>
