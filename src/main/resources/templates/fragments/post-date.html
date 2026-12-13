@@ -1,0 +1,16 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<body>
+
+<!--
+    Publication date of a post.
+
+    createdAt is stored without a zone, in the server's own zone. The datetime
+    attribute adds that zone's offset, so scripts.js can turn it into the
+    visitor's local date and time. The text is what shows until then, and when
+    scripts are off: the date alone, as the server sees it.
+-->
+<time th:fragment="date(createdAt)" class="local-date" th:datetime="${#temporals.format(createdAt, 'yyyy-MM-dd''T''HH:mm:ssXXX')}" th:text="${#temporals.format(createdAt, 'dd MMM yyyy')}">01 Jan 2026</time>
+
+</body>
+</html>
