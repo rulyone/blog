@@ -52,11 +52,11 @@
                 <!-- Article -->
                 <article class="bg-white p-6 md:p-10 mb-6 rounded-lg shadow-sm">
                     <h2 th:text="${post.title}" class="text-3xl md:text-5xl font-bold text-slate-800 mb-4 leading-tight">Title</h2>
-                    <div class="text-sm text-gray-500 mb-8 local-date flex items-center gap-2" th:attr="data-time=${post.createdAt}">
+                    <div class="text-sm text-gray-500 mb-8 flex items-center gap-2">
                         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"></path>
                         </svg>
-                        <span>Published on</span>
+                        <span>Published on <time th:replace="~{fragments/post-date :: date(${post.createdAt})}"></time></span>
                     </div>
                     <div class="leading-relaxed content prose prose-lg md:prose-xl max-w-none" th:utext="${htmlContent}">Post content</div>
                 </article>

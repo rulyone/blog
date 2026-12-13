@@ -1,15 +1,26 @@
-document.querySelectorAll('.local-date').forEach(el => {
-    const date = new Date(el.dataset.time);
-    // Format as "22 Jun 2025 14:45"
-    const formatted = date.toLocaleString(undefined, {
-      day: '2-digit',
-      month: 'short',
-      year: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit'
+// Post dates. The server writes the date alone, plus the exact time with its
+// offset from UTC in the datetime attribute. Here that becomes the visitor's
+// own local date and time, e.g. "22 Jun 2025, 14:45".
+function showLocalDates() {
+    document.querySelectorAll('time.local-date:not([data-local])').forEach(el => {
+        const date = new Date(el.dateTime);
+        if (isNaN(date)) {
+            return; // keep the date the server wrote
+        }
+        el.textContent = date.toLocaleString(undefined, {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+        el.dataset.local = 'true';
     });
-    el.textContent = formatted;
-  });
+}
+
+showLocalDates();
+// Posts added by "load more" arrive after this script has run.
+document.body.addEventListener('htmx:afterSettle', showLocalDates);
 
 document.body.addEventListener('htmx:afterRequest', function (evt) {
   const form = evt.detail.elt;

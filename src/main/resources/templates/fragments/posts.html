@@ -12,7 +12,9 @@
                         class="text-3xl md:text-4xl font-bold text-slate-800 mb-2 border-l-4 border-blue-500 pl-4 transition-all duration-200 hover:border-l-8 hover:text-blue-600 hover:pl-6">
                         Title</h2>
                 </a>
-                <div class="text-sm text-gray-500 mb-4 local-date" th:attr="data-time=${post.createdAt}"></div>
+                <div class="text-sm text-gray-500 mb-4">
+                    <time th:replace="~{fragments/post-date :: date(${post.createdAt})}"></time>
+                </div>
                 <div class="leading-relaxed content prose prose-lg max-w-none" th:utext="${post.htmlContent}">Markdown rendered content</div>
             </article>
         </div>
