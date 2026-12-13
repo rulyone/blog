@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+
+<!--
+    Shared by every page that uses Tailwind. Include it last in the head,
+    after the page's other stylesheets: where a Tailwind class and a rule in
+    styles.css or the navigation styles set the same property, the later one
+    wins, and the pages are designed with Tailwind winning.
+
+    tailwind.css is built from the templates by tailwind/build.sh.
+-->
+<th:block th:fragment="site">
+    <link rel="stylesheet" th:href="@{/css/tailwind.css}" />
+    <link rel="icon" th:href="@{/favicon.ico}" />
+    <link rel="apple-touch-icon" th:href="@{/apple-touch-icon.png}" />
+</th:block>
+
+</head>
+</html>

@@ -41,7 +41,8 @@ public class WebController {
     private final MarkdownService markdownService;
     private final SocialPreviewService socialPreview;
 
-    private final int DEFAULT_PAGE_SIZE = 1;
+    /** Posts per page of the home page list. The rest load as the visitor scrolls. */
+    private final int DEFAULT_PAGE_SIZE = 10;
 
     private final RequestCache requestCache = new HttpSessionRequestCache();
 
@@ -61,18 +62,7 @@ public class WebController {
 
         Page<BlogPost> posts = postRepository.findAll(pageRequest);
 
-        // Convert Markdown to HTML for each post
-        List<Map<String, Object>> renderedPosts = posts.stream().map(post -> {
-            Map<String, Object> map = new HashMap<>();
-            map.put("id", post.getId());
-            map.put("slug", post.getSlug());
-            map.put("title", post.getTitle());
-            map.put("htmlContent", markdownService.renderToHtml(post.getContent()));
-            map.put("createdAt", post.getCreatedAt());
-            return map;
-        }).toList();
-
-        model.addAttribute("posts", renderedPosts);
+        model.addAttribute("posts", posts.stream().map(this::toListItem).toList());
         model.addAttribute("hasNext", posts.hasNext());
         model.addAttribute("nextPage", 1);
 
@@ -95,22 +85,25 @@ public class WebController {
             return null;
         }
 
-        // Convert markdown for this page
-        List<Map<String, Object>> renderedPosts = postPage.getContent().stream().map(post -> {
-            Map<String, Object> map = new HashMap<>();
-            map.put("id", post.getId());
-            map.put("slug", post.getSlug());
-            map.put("title", post.getTitle());
-            map.put("htmlContent", markdownService.renderToHtml(post.getContent()));
-            map.put("createdAt", post.getCreatedAt());
-            return map;
-        }).toList();
-
-        model.addAttribute("posts", renderedPosts);
+        model.addAttribute("posts", postPage.stream().map(this::toListItem).toList());
         model.addAttribute("hasNext", postPage.hasNext());
         model.addAttribute("nextPage", page + 1);
 
         return "fragments/posts :: postList";
+    }
+
+    /**
+     * What the home page list shows for a post: its title, date and opening
+     * lines. The whole post is on its own page.
+     */
+    private Map<String, Object> toListItem(BlogPost post) {
+        Map<String, Object> item = new HashMap<>();
+        item.put("id", post.getId());
+        item.put("slug", post.getSlug());
+        item.put("title", post.getTitle());
+        item.put("excerpt", socialPreview.describe(markdownService.renderToHtml(post.getContent())));
+        item.put("createdAt", post.getCreatedAt());
+        return item;
     }
 
     @GetMapping("/viewpost/{id}/{slug}")

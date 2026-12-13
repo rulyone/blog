@@ -9,6 +9,7 @@ import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -39,6 +40,12 @@ class PostDatesTest {
     @Autowired
     private BlogPostRepository posts;
 
+    /** Other test classes share this database, and the list depends on what is in it. */
+    @BeforeEach
+    void startWithNoPosts() {
+        posts.deleteAll();
+    }
+
     private BlogPost savePost(String title, LocalDateTime createdAt) {
         BlogPost post = new BlogPost();
         post.setTitle(title);
@@ -67,21 +74,22 @@ class PostDatesTest {
 
     @Test
     void homePageAndLoadMoreFragmentShowEachPostsDate() throws Exception {
-        // Dated after every other post in the test database, so these two are
-        // the first page and the second page of the list.
-        LocalDateTime newest = LocalDateTime.of(2099, 12, 11, 18, 33, 1);
-        LocalDateTime older = LocalDateTime.of(2099, 1, 2, 3, 4, 5);
-        savePost("Newest post", newest);
-        savePost("Older post", older);
+        // Eleven posts on consecutive days: the home page lists the ten newest,
+        // and the oldest arrives with the next page.
+        for (int day = 1; day <= 11; day++) {
+            savePost("Post of day " + day, LocalDateTime.of(2026, 3, day, 18, 33, 1));
+        }
+        LocalDateTime newest = LocalDateTime.of(2026, 3, 11, 18, 33, 1);
+        LocalDateTime oldest = LocalDateTime.of(2026, 3, 1, 18, 33, 1);
 
         mvc.perform(get("/"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Newest post")))
-                .andExpect(content().string(containsString(timeElement(newest, "11 Dec 2099"))));
+                .andExpect(content().string(containsString("Post of day 11")))
+                .andExpect(content().string(containsString(timeElement(newest, "11 Mar 2026"))));
 
         mvc.perform(get("/posts").param("page", "1"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Older post")))
-                .andExpect(content().string(containsString(timeElement(older, "02 Jan 2099"))));
+                .andExpect(content().string(containsString("Post of day 1<")))
+                .andExpect(content().string(containsString(timeElement(oldest, "01 Mar 2026"))));
     }
 }

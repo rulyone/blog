@@ -40,7 +40,8 @@ public class ProfileCompletionFilter implements Filter {
         "/js/",
         "/audio/",
         "/error",
-        "/favicon.ico"
+        "/favicon.ico",
+        "/apple-touch-icon.png"
     );
     
     @Override
