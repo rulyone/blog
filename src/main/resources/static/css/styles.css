@@ -100,6 +100,50 @@ div.content hr {
     margin: 1.5rem 0;
 }
 
+/* Tables written as HTML in a post: commonmark core has no pipe tables */
+div.content table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 1rem;
+    font-size: 0.875em;
+    line-height: 1.4;
+}
+
+div.content th,
+div.content td {
+    padding: 0.4rem 0.75rem;
+    border-bottom: 1px solid #e5e7eb;
+    text-align: left;
+    vertical-align: top;
+}
+
+div.content th {
+    font-weight: 600;
+    color: #334155;
+    border-bottom: 2px solid #cbd5e1;
+}
+
+div.content td:first-child {
+    white-space: nowrap;
+}
+
+/* Audio players in a post: <figure><figcaption>…</figcaption><audio controls></figure> */
+div.content figure {
+    margin: 0 0 1rem;
+}
+
+div.content figcaption {
+    font-size: 0.875em;
+    font-weight: 600;
+    color: #475569;
+    margin-bottom: 0.25rem;
+}
+
+div.content audio {
+    display: block;
+    width: 100%;
+}
+
 .htmx-indicator {
     display: none;
 }
