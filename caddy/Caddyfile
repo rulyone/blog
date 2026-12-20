@@ -13,6 +13,12 @@ quantumentangled.dev {
         X-Debug "caddy-applied"
     }
 
+    # Let browsers keep audio for a week instead of the app's no-store
+    header /audio/* {
+        defer
+        Cache-Control "public, max-age=604800"
+    }
+
     # Then proxy to your app
     reverse_proxy app:8080
 }
