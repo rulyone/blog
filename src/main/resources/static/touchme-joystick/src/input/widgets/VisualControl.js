@@ -15,11 +15,12 @@ export class VisualControl extends EventEmitter {
         }
 
         this.id = options.id;
-        this.type = options.type || 'button';
+        this.type = options.type ?? 'button';
         this.renderer = options.renderer;
 
         this._position = options.position;
-        this.size = options.size || 1;
+        this._size = options.size ?? 1;
+        this.opacity = options.opacity; // each renderer has its own default
 
         this.visual = null;
         this.touchId = null;
@@ -40,6 +41,19 @@ export class VisualControl extends EventEmitter {
         return this._position;
     }
 
+    set size(newSize) {
+        this._size = newSize;
+        if (this.visual && this.renderer) {
+            this.renderer.updateVisual(this.visual, {
+                size: newSize
+            });
+        }
+    }
+
+    get size() {
+        return this._size;
+    }
+
     _createVisual() {
 
         if (this.renderer && this.renderer.createVisual) {
@@ -47,6 +61,7 @@ export class VisualControl extends EventEmitter {
                 position: this.position,
                 size: this.size,
                 color: this.color,
+                opacity: this.opacity,
                 label: this.label,
                 labelColor: this.labelColor
             });
@@ -55,12 +70,31 @@ export class VisualControl extends EventEmitter {
 
     containsPoint(screenX, screenY, touchRadiusX = 0, touchRadiusY = 0) {
         if (!this.renderer) return false;
-        
-        const worldPos = this.renderer.screenToWorld(screenX, screenY);
+        const controlCanvasId = this.renderer.visualToCanvas?.get(this.visual?.id);
+
+        let worldPos = null;
+        if (controlCanvasId && typeof this.renderer.screenToWorldForCanvas === 'function') {
+            worldPos = this.renderer.screenToWorldForCanvas(controlCanvasId, screenX, screenY);
+            if (worldPos && worldPos.withinBounds === false) {
+                return false;
+            }
+        }
+
+        if (!worldPos) {
+            worldPos = this.renderer.screenToWorld(screenX, screenY);
+
+            if (controlCanvasId && worldPos.canvasId && worldPos.canvasId !== controlCanvasId) {
+                return false;
+            }
+        }
+
+        if (!worldPos) {
+            return false;
+        }
+
         const dx = worldPos.x - this.position.x;
         const dy = worldPos.y - this.position.y;
         
-        // Simple distance check (framework agnostic)
         const distance = Math.sqrt(dx * dx + dy * dy);
         const touchRadius = Math.max(touchRadiusX, touchRadiusY);
         

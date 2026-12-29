@@ -48,6 +48,7 @@
     <h2>TouchMeJoystick with Orbital Controls support</h2>
     <p>Note: virtual buttons and joystick only work on Touch devices (Mobile phones, Tablets, etc), <strong>not</strong> on mouse clicks.</p>
     <p>You can connect your physical joystick and it should also work.</p>
+    <p>With a keyboard: WASD or arrows to move, Space to jump, J to shoot.</p>
     <pre id="output">Loading...</pre>
     <div id="threejs-container" style="position: relative;"></div>
 
@@ -143,6 +144,7 @@
         uiScene.add(uiDirectionalLight);
         
         const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setPixelRatio(window.devicePixelRatio); // sharp on high-resolution screens
         renderer.setSize(window.innerWidth - 40, 400);
         renderer.shadowMap.enabled = true;
         renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -209,6 +211,8 @@
             thumbRadius: thumbRadius
         });
         
+        inputManager.createKeyboardDevice();
+
         // Create joystick on the left
         const width = window.innerWidth - 40;
         const height = 400;
