@@ -26,7 +26,10 @@ export class JoystickVisualControl extends VisualControl {
         };
         // Only for floating joysticks, players couldn't find the others
         this.hideUntilTouched = this.floating && (options.hideUntilTouched ?? false);
-        this._heldCenter = null; // where a floating joystick is while it's held
+        // Get dragged along by a thumb that goes further than the knob can
+        this.followThumb = options.followThumb ?? false;
+        this._isMirrored = false;
+        this._heldCenter = null; // where the joystick is while it's held, if that's not its position
 
         // Same as the stick axes: right and up are positive
         this.currentValue = { x: 0, y: 0 };
@@ -37,33 +40,28 @@ export class JoystickVisualControl extends VisualControl {
 
     }
 
-    set position(newPos) {
-        this._position = newPos;
+    _moveTo(position) {
+        this._position = position;
         
         this._updateBasePosition();
         this._updateKnobPosition();
     }
 
-
-    get position() {
-        return this._position;
-    }
-
-    set size(newSize) {
-        this._size = newSize;
+    _resizeTo(size) {
+        this._size = size;
         
         // Update base visual
         if (this.baseVisual && this.renderer) {
             this.renderer.updateVisual(this.baseVisual, {
-                innerRadius: newSize * 0.8,
-                outerRadius: newSize
+                innerRadius: size * 0.8,
+                outerRadius: size
             });
         }
         
         // Update knob visual
         if (this.knobVisual && this.renderer) {
             this.renderer.updateVisual(this.knobVisual, {
-                radius: newSize * 0.3
+                radius: size * 0.3
             });
         }
         
@@ -71,8 +69,11 @@ export class JoystickVisualControl extends VisualControl {
         this._updateKnobPosition();
     }
 
-    get size() {
-        return this._size;
+    _arrange(position, scale, middleX) {
+        super._arrange(position, scale);
+        // Players can move a floating joystick to the other side, its area goes with it
+        this._isMirrored = position !== null
+            && (position.x - middleX) * (this._ownPosition.x - middleX) < 0;
     }
 
     _createVisual() {
@@ -99,7 +100,7 @@ export class JoystickVisualControl extends VisualControl {
         }
     }
 
-    // Where the stick is right now, its position unless it's floating under a finger
+    // Where the stick is right now, its position unless a finger took it somewhere else
     get _center() {
         return this._heldCenter ?? this._position;
     }
@@ -108,10 +109,14 @@ export class JoystickVisualControl extends VisualControl {
         if (!this.floating) {
             return super.containsPoint(screenX, screenY, touchRadiusX, touchRadiusY);
         }
+        if (this._isArranged && this._isOver(screenX, screenY)) {
+            return true;
+        }
 
         const canvas = this.renderer.getCanvasForVisual?.(this.baseVisual) ?? this.renderer.getCanvas();
         const rect = canvas.getBoundingClientRect();
-        const x = (screenX - rect.left) / rect.width;
+        const fromLeft = (screenX - rect.left) / rect.width;
+        const x = this._isMirrored ? 1 - fromLeft : fromLeft;
         const y = (screenY - rect.top) / rect.height;
         return x >= this.area.left && x <= this.area.right
             && y >= this.area.top && y <= this.area.bottom;
@@ -160,7 +165,26 @@ export class JoystickVisualControl extends VisualControl {
             return;
         }
 
+        if (this.followThumb) {
+            this._follow(worldPos);
+        }
         this._setValueFromOffset(this._getOffset(worldPos));
+    }
+
+    // Move just enough to have the thumb at full tilt, so it can turn around right away
+    _follow({ x, y }) {
+        const center = this._center;
+        const distance = Math.hypot(x - center.x, y - center.y);
+        const maxDist = this.size * 0.7;
+        if (distance <= maxDist) return;
+
+        const step = 1 - maxDist / distance;
+        this._heldCenter = {
+            ...center,
+            x: center.x + (x - center.x) * step,
+            y: center.y + (y - center.y) * step
+        };
+        this._updateBasePosition();
     }
 
     _setValueFromOffset({ x: offsetX, y: offsetY }) {
@@ -219,11 +243,8 @@ export class JoystickVisualControl extends VisualControl {
     }
 
     _updateVisibility() {
-        if (!this.hideUntilTouched) return;
-
-        const visible = this.touchId !== null;
-        this.renderer.updateVisual(this.baseVisual, { visible });
-        this.renderer.updateVisual(this.knobVisual, { visible });
+        const isWaiting = this.hideUntilTouched && this.touchId === null && !this.parentDevice?.editing;
+        this._updateVisuals({ visible: this._isAvailable() && !isWaiting });
     }
 
     _updateBasePosition() {
@@ -299,23 +320,8 @@ export class JoystickVisualControl extends VisualControl {
         };
     }
 
-    _getWorldPosition(screenX, screenY, canvasId) {
-        if (canvasId && typeof this.renderer?.screenToWorldForCanvas === 'function') {
-            const pos = this.renderer.screenToWorldForCanvas(canvasId, screenX, screenY);
-            if (pos) {
-                return pos;
-            }
-        }
-
-        return this.renderer?.screenToWorld?.(screenX, screenY) || null;
-    }
-
-    dispose() {
-        super.dispose();
-        if (this.renderer && this.renderer.removeVisual) {
-            if (this.baseVisual) this.renderer.removeVisual(this.baseVisual);
-            if (this.knobVisual) this.renderer.removeVisual(this.knobVisual);
-        }
+    _getVisuals() {
+        return [this.baseVisual, this.knobVisual];
     }
 
 }

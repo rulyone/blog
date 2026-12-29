@@ -1,7 +1,11 @@
 import { InputDevice } from "./InputDevice.js";
+import { LayoutEditor } from "./LayoutEditor.js";
 import { JoystickVisualControl } from "../widgets/JoystickVisualControl.js";
 import { ButtonVisualControl } from "../widgets/ButtonVisualControl.js";
+import { DPadVisualControl } from "../widgets/DPadVisualControl.js";
 import { Button } from "../core/Button.js";
+
+const PRESS_VIBRATION = 15; // milliseconds
 
 let nextDeviceNumber = 1;
 
@@ -19,8 +23,16 @@ export class OnScreenDevice extends InputDevice {
         // If you want to have a squared stick, use 1.414
         // Other values can give some weird behaviors, up to you how to manage this
         this.stickGateFactor = options.stickGateFactor ?? 1.1;
-        // Whether a thumb that holds a joystick also presses the buttons it slides over
+        // Whether a thumb that holds a joystick or a D-pad also presses the buttons it slides over
         this.stickPressesButtons = options.stickPressesButtons ?? false;
+        // Whether the phone vibrates when a button is pressed. Can be a number of milliseconds
+        this.vibrateOnPress = options.vibrateOnPress ?? false;
+        // Whether the controls hide while the player uses another device, until they touch the screen
+        this.autoHide = options.autoHide ?? false;
+        this._visible = true; // what the game wants
+        this._autoHidden = false;
+        this._editing = false;
+        this._layoutEditor = new LayoutEditor(this);
         
         // Initialize standard gamepad layout
         this.axes = [0, 0, 0, 0];
@@ -33,6 +45,7 @@ export class OnScreenDevice extends InputDevice {
         this.activeTouches = new Map();
         this._pressedControls = new Map(); // button index -> controls holding it
         this._uiTouchActive = false;
+        this._canvases = new Set(); // every canvas with listeners
 
         this._setupEventListeners();
     }
@@ -41,11 +54,86 @@ export class OnScreenDevice extends InputDevice {
         this.thumbRadius = radius;
     }
 
-    _normalizeRadius(touch) {        
-        return {
-            x: this.thumbRadius,
-            y: this.thumbRadius
-        };
+    set visible(visible) {
+        this._visible = visible;
+        this._autoHidden = false;
+        this._updateVisibility();
+    }
+
+    // Whether the controls are on the screen right now
+    get visible() {
+        return this._editing || (this._visible && !this._autoHidden);
+    }
+
+    // While it's true the player drags the controls around, instead of pressing them
+    set editing(editing) {
+        if (editing === this._editing) return;
+
+        this.controls.forEach(control => this._releaseControl(control));
+        this._layoutEditor.stop();
+        this._editing = editing;
+        this._autoHidden = false;
+        this._updateVisibility();
+    }
+
+    get editing() {
+        return this._editing;
+    }
+
+    // What the player changed, an object that games can save as JSON
+    getLayout() {
+        return this._layoutEditor.getLayout();
+    }
+
+    // Null puts every control back where the game wants it
+    setLayout(layout) {
+        this._layoutEditor.setLayout(layout);
+    }
+
+    update(deltaTime) {
+        this._layoutEditor.refresh();
+        super.update(deltaTime);
+    }
+
+    _setAutoHidden(hidden) {
+        if (hidden === this._autoHidden) return;
+
+        this._autoHidden = hidden;
+        this._updateVisibility();
+    }
+
+    _updateVisibility() {
+        for (const control of this.controls.values()) {
+            if (!this.visible) {
+                this._releaseControl(control);
+            }
+            control._updateVisibility();
+        }
+    }
+
+    // The player used another device
+    _onOtherDeviceUsed() {
+        if (!this.autoHide || this._editing) return;
+
+        const isInUse = [...this.activeTouches].some(([identifier, { controls }]) =>
+            identifier !== 'mouse' || controls.length > 0);
+        if (!isInUse) {
+            this._setAutoHidden(true);
+        }
+    }
+
+    // Let go of a control, even if there are fingers on it
+    _releaseControl(control) {
+        for (const [identifier, touchData] of this.activeTouches) {
+            if (!touchData.controls.includes(control)) continue;
+
+            control.handleTouchEnd({ identifier });
+            touchData.controls = touchData.controls.filter(other => other !== control);
+        }
+    }
+
+    _getAvailableControls() {
+        return [...this.controls.values()].filter(control => control._isAvailable());
     }
 
     _setupEventListeners() {
@@ -56,6 +144,7 @@ export class OnScreenDevice extends InputDevice {
             canvases.forEach(canvas => {
                 this._addCanvasListeners(canvas);
             });
+            this._stopWaitingForCanvases = this.renderer.onCanvasAdded?.(canvas => this._addCanvasListeners(canvas));
         } else if (this.renderer.getCanvas) {
             // Single canvas renderer
             const canvas = this.renderer.getCanvas();
@@ -82,6 +171,8 @@ export class OnScreenDevice extends InputDevice {
                 mouseUp: this._handleMouseUp.bind(this)
             };
         }
+
+        this._canvases.add(canvas);
 
         // Touch events
         canvas.addEventListener('touchstart', this._boundHandlers.touchStart, { passive: false });
@@ -156,6 +247,10 @@ export class OnScreenDevice extends InputDevice {
         control.inputManager = this.inputManager;
         control.parentDevice = this;
         control._createVisual();
+        this._layoutEditor.apply(control);
+        if (!control._isAvailable()) {
+            control._updateVisibility();
+        }
 
         control.on('press', (data) => {
             if (data.buttonIndex !== undefined) {
@@ -163,7 +258,8 @@ export class OnScreenDevice extends InputDevice {
                     this._pressedControls.set(data.buttonIndex, new Set());
                 }
                 this._pressedControls.get(data.buttonIndex).add(control);
-                this.buttons[data.buttonIndex].update(true, true);
+                this._getButton(data.buttonIndex).update(true, true);
+                this._vibratePress();
             }
         });
 
@@ -174,7 +270,7 @@ export class OnScreenDevice extends InputDevice {
 
                 // Another control with the same button may still be held
                 if (!holding?.size) {
-                    this.buttons[data.buttonIndex].update(false, false);
+                    this._getButton(data.buttonIndex).update(false, false);
                 }
             }
         });
@@ -194,6 +290,7 @@ export class OnScreenDevice extends InputDevice {
     removeControl(controlId) {
         const control = this.controls.get(controlId);
         if (control) {
+            this._layoutEditor.forget(control);
             control.dispose();
             this.controls.delete(controlId);
         }
@@ -207,6 +304,14 @@ export class OnScreenDevice extends InputDevice {
         return this.addControl(button);
     }
     
+    _vibratePress() {
+        if (!this.vibrateOnPress) return;
+        // Browsers don't allow it until the player has tapped the page once
+        if (navigator.userActivation?.hasBeenActive === false) return;
+
+        navigator.vibrate?.(this.vibrateOnPress === true ? PRESS_VIBRATION : this.vibrateOnPress);
+    }
+
     createJoystick(options) {
         const joystick = new JoystickVisualControl({
             renderer: this.renderer,
@@ -216,22 +321,44 @@ export class OnScreenDevice extends InputDevice {
         return this.addControl(joystick);
     }
 
+    createDPad(options) {
+        const dpad = new DPadVisualControl({
+            renderer: this.renderer,
+            ...options
+        });
+        return this.addControl(dpad);
+    }
+
     _handleTouchStart(event) {
         event.preventDefault();
         this._endLostTouches(event);
+
+        if (this._editing) {
+            for (const touch of event.changedTouches) {
+                const startedOnControl = this._layoutEditor.start(touch);
+                this.activeTouches.set(touch.identifier, { controls: [], startedOnControl, isIgnored: true });
+            }
+            this._updateUITouch();
+            return;
+        }
+
+        // A touch that brings the controls back doesn't press them, the player couldn't see them.
+        // Clicks don't bring them back, players use the mouse along with the keyboard
+        const bringsBack = this._autoHidden && event.changedTouches[0]?.identifier !== 'mouse';
+        const available = bringsBack ? [] : this._getAvailableControls();
+        if (bringsBack) {
+            this._setAutoHidden(false);
+        }
 
         for (let i = 0; i < event.changedTouches.length; i++) {
             const touch = event.changedTouches[i];
             const screenX = touch.clientX;
             const screenY = touch.clientY;
 
-            // Normalize radius
-            const normalizedRadius = this._normalizeRadius(touch);
-
             const touchedControls = [];
 
-            for (const control of this.controls.values()) {
-                if (!control.floating && control.containsPoint(screenX, screenY, normalizedRadius.x, normalizedRadius.y)) {
+            for (const control of available) {
+                if (!control.floating && control.containsPoint(screenX, screenY, this.thumbRadius, this.thumbRadius)) {
                     control.handleTouchStart(touch, screenX, screenY);
                     touchedControls.push(control);
                 }
@@ -239,22 +366,22 @@ export class OnScreenDevice extends InputDevice {
 
             // Floating joysticks cover a big area, so they only get touches nothing else wants
             if (touchedControls.length === 0) {
-                for (const control of this.controls.values()) {
-                    if (control.floating && control.touchId === null && control.containsPoint(screenX, screenY)) {
-                        control.handleTouchStart(touch, screenX, screenY);
-                        touchedControls.push(control);
-                        break;
-                    }
+                const candidates = available.filter(control =>
+                    control.floating && control.touchId === null && control.containsPoint(screenX, screenY));
+                // Players can arrange several on the same side
+                if (candidates.some(control => control._isArranged)) {
+                    candidates.sort((a, b) => a._getDistance(screenX, screenY) - b._getDistance(screenX, screenY));
+                }
+                if (candidates.length > 0) {
+                    candidates[0].handleTouchStart(touch, screenX, screenY);
+                    touchedControls.push(candidates[0]);
                 }
             }
 
             this.activeTouches.set(touch.identifier, {
                 controls: touchedControls,
                 startedOnControl: touchedControls.length > 0,
-                lastX: screenX,
-                lastY: screenY,
-                radiusX: normalizedRadius.x,
-                radiusY: normalizedRadius.y
+                isIgnored: bringsBack // until it lifts
             });
         }
         this._updateUITouch();
@@ -280,20 +407,23 @@ export class OnScreenDevice extends InputDevice {
             const screenX = touch.clientX;
             const screenY = touch.clientY;
 
-            const touchData = this.activeTouches.get(touch.identifier);
-            if (!touchData) continue;
+            if (this._editing) {
+                this._layoutEditor.move(touch);
+                continue;
+            }
 
-            const normalizedRadius = this._normalizeRadius(touch);
+            const touchData = this.activeTouches.get(touch.identifier);
+            if (!touchData || touchData.isIgnored) continue;
 
             // A second finger can land on a held joystick, but only the one that grabbed it holds it
             const holdsStick = touchData.controls.some(control =>
-                control.type === 'joystick' && control.touchId === touch.identifier);
+                control.type !== 'button' && control._isHeldBy(touch.identifier));
             const canEnterButtons = this.stickPressesButtons || !holdsStick;
 
             // Check all controls for touch overlap
-            for (const control of this.controls.values()) {
+            for (const control of this._getAvailableControls()) {
                 const isCurrentlyTouched = touchData.controls.includes(control);
-                const isNowTouched = control.containsPoint(screenX, screenY, normalizedRadius.x, normalizedRadius.y);
+                const isNowTouched = control.containsPoint(screenX, screenY, this.thumbRadius, this.thumbRadius);
 
                 if (control.type === 'button') {
                     if (!isCurrentlyTouched && isNowTouched) {
@@ -311,13 +441,10 @@ export class OnScreenDevice extends InputDevice {
                         control.handleTouchMove(touch, screenX, screenY);
                     }
                 } else if (isCurrentlyTouched) {
-                    // For non-buttons (joysticks), maintain existing behavior
+                    // For non-buttons (joysticks and D-pads), maintain existing behavior
                     control.handleTouchMove(touch, screenX, screenY);
                 }
             }
-
-            touchData.lastX = screenX;
-            touchData.lastY = screenY;
         }
     }
 
@@ -338,6 +465,7 @@ export class OnScreenDevice extends InputDevice {
             control.handleTouchEnd(touch);
         });
 
+        this._layoutEditor.end(touch.identifier);
         this.activeTouches.delete(touch.identifier);
     }
 
@@ -366,15 +494,9 @@ export class OnScreenDevice extends InputDevice {
         this._updateUITouch();
 
         // Remove event listeners from all canvases
-        if (this.renderer.getAllCanvases) {
-            const canvases = this.renderer.getAllCanvases();
-            canvases.forEach(canvas => {
-                this._removeCanvasListeners(canvas);
-            });
-        } else if (this.renderer.getCanvas) {
-            const canvas = this.renderer.getCanvas();
-            this._removeCanvasListeners(canvas);
-        }
+        this._stopWaitingForCanvases?.();
+        this._canvases.forEach(canvas => this._removeCanvasListeners(canvas));
+        this._canvases.clear();
 
         // Only attached during a mouse drag
         if (this._boundHandlers) {
@@ -386,8 +508,6 @@ export class OnScreenDevice extends InputDevice {
     }
 
     _removeCanvasListeners(canvas) {
-        if (!canvas || !this._boundHandlers) return;
-
         canvas.removeEventListener('touchstart', this._boundHandlers.touchStart);
         canvas.removeEventListener('touchmove', this._boundHandlers.touchMove);
         canvas.removeEventListener('touchend', this._boundHandlers.touchEnd);
