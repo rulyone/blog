@@ -1,10 +1,13 @@
 import { InputDevice } from "./InputDevice.js";
 import { Button } from "../core/Button.js";
+import { applyDeadzone } from "../core/Deadzone.js";
 
 // Gamepad Input Device
 export class GamepadDevice extends InputDevice {
-    constructor(gamepad) {
+    constructor(gamepad, options) {
         super('gamepad-' + gamepad.index);
+
+        options = options || {};
         
         this.gamepadIndex = gamepad.index;
         this.gamepad = gamepad;
@@ -18,13 +21,12 @@ export class GamepadDevice extends InputDevice {
             this.buttons.push(new Button(i));
         }
         
+        // Configuration
+        this.deadzone = options.deadzone ?? 0.1;
+        this.invertYAxis = options.invertYAxis !== undefined ? options.invertYAxis : true; // Default to true
+        
         // Copy initial state
         this._updateFromGamepad();
-        
-        // Configuration
-        this.deadzone = 0.1;
-        this.invertYAxis = true;
-        this.axisThreshold = 0.5; // For treating axes as buttons (triggers)
     }
     
     _updateFromGamepad() {
@@ -39,13 +41,22 @@ export class GamepadDevice extends InputDevice {
         
         this.gamepad = gamepad;
         
-        // Update axes with deadzone
+        // Update axes
         for (let i = 0; i < gamepad.axes.length; i++) {
-            let value = gamepad.axes[i];
-            if (this.invertYAxis && (i === 1 || i === 3)) {
-                value = -value;
+            const value = gamepad.axes[i];
+            const isInverted = this.invertYAxis && (i === 1 || i === 3);
+            this.axes[i] = isInverted ? 0 - value : value; // -value would turn 0 into -0
+        }
+
+        // Apply the deadzone, the first four axes are two sticks
+        for (let i = 0; i < this.axes.length; i++) {
+            if (i < 4 && i + 1 < this.axes.length) {
+                const { x, y } = applyDeadzone(this.axes[i], this.axes[i + 1], this.deadzone);
+                this.axes[i] = x;
+                this.axes[++i] = y;
+            } else {
+                this.axes[i] = applyDeadzone(this.axes[i], 0, this.deadzone).x;
             }
-            this.axes[i] = Math.abs(value) < this.deadzone ? 0 : value;
         }
         
         // Update buttons
@@ -62,23 +73,8 @@ export class GamepadDevice extends InputDevice {
     update(deltaTime) {
         this._updateFromGamepad();
         
-        // Call parent update to handle button events
+        // Call parent update to handle button and axis events
         super.update(deltaTime);
-        
-        // Emit axis change events
-        for (let i = 0; i < this.axes.length; i++) {
-            const value = this.axes[i];
-            if (value !== 0 || this._lastAxes?.[i] !== 0) {
-                this.emit('axischange', {
-                    axis: i,
-                    value: value,
-                    device: this,
-                    timestamp: this.timestamp
-                });
-            }
-        }
-        
-        this._lastAxes = [...this.axes];
     }
     
     vibrate(duration = 200, weakMagnitude = 0.5, strongMagnitude = 1.0) {
@@ -90,9 +86,5 @@ export class GamepadDevice extends InputDevice {
                 strongMagnitude: strongMagnitude
             });
         }
-    }
-    
-    dispose() {
-        this.disconnect();
     }
 }
