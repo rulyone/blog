@@ -1,12 +1,24 @@
 # TouchMeJoystick
 
-Unified input handling for web games - supports touch controls, physical gamepads, and multi-player.
+Unified input handling for web games - supports touch controls, physical gamepads, keyboards, and multi-player.
 
 You can create your Virtual Touch Joysticks and buttons on Canvas HTML, ThreeJS scenes, or you can customize it further for any other rendering library by simply extending AbstractRendering class
 
+Here's a Demo using ThreeJS using 2 cameras, a Perspective camera to show the world (with Orbital Controls) and a Ortographic camera to show the Virtual Joystick. Orbital controls are disabled when using the Virtual Touch buttons/joystick for a better experience.
+
+[**PLAY IT YOURSELF!**](https://quantumentangled.dev/touchme-joystick/joythreejs3Dper.html)
+
+<img src="demo_with_orbital_control_support.png?raw=true" width="20%" alt="Demo of TouchMeJoystick">
+
+You can view the source code of the Demo at [joythreejs3Dper.html](joythreejs3Dper.html)
+
+You also have other Demos in [joyfloating.html](joyfloating.html) (floating joysticks to move and aim), joycanvasmin.html (supports multiplayer), joythreejsmin.html (only using an Ortographic camera) and joythreejs3Dmin.html (if you are only interested in the pieces that creates a touch joystick)
+
+<img src="demo_custom_layout.png?raw=true" width="20%" alt="Custom layout demo">
+
 ## Features
 
-- 🎮 **Multi-device**: Touch, Physical gamepad, keyboard (coming soon)
+- 🎮 **Multi-device**: Touch, Physical gamepad, keyboard
 - 👥 **Multi-player**: Up to 4 players with independent controls  
 - 📱 **Touch-optimized**: Visual on-screen controls
 - 🎯 **Unified API**: One interface for all input types
@@ -16,6 +28,7 @@ You can create your Virtual Touch Joysticks and buttons on Canvas HTML, ThreeJS 
 
 ```javascript
 import { InputManager, StandardMapping } from './touchme-joystick/src/input/core/InputManager.js';
+import { Canvas2DRenderer } from './touchme-joystick/src/input/renderers/Canvas2DRenderer.js';
 ```
 
 ## Quick Start
@@ -27,14 +40,17 @@ const canvas = document.getElementById('gameCanvas');
 const renderer = new Canvas2DRenderer(canvas);
 
 // Create on-screen controls
-const device = inputManager.createOnScreenDevice({ renderer: renderer });
+const thumbRadius = 20; // default if not passed as param
+const device = inputManager.createOnScreenDevice({ renderer: renderer, thumbRadius: thumbRadius });
 
 const joystick = device.createJoystick({
+  id: 'joystick',
   position: { x: 100, y: 300 },
   size: 60
 });
 
 const buttonA = device.createButton({
+  id: 'buttonA',
   position: { x: 400, y: 300 },
   size: 30,
   buttonIndex: StandardMapping.buttons.A, //can be any index, but StandardMapping is encouraged for physical Gamepad support
@@ -47,7 +63,7 @@ function update() {
   
   // Get input
   const stick = inputManager.getStick('LEFT');
-  player.move(stick.x, stick.y);
+  player.move(stick.x, -stick.y); // up is +1 on the stick, but y grows downwards on a canvas
   
   if (inputManager.isButtonPressed(StandardMapping.buttons.A)) {
     player.jump();
@@ -58,13 +74,55 @@ function update() {
 update();
 ```
 
+## Keyboard
+
+```javascript
+inputManager.createKeyboardDevice();
+```
+
+That's all for a single player: `getStick()` and `isButtonPressed()` read every device.
+
+| Keys | Input |
+|---|---|
+| WASD, arrows | Left stick |
+| Space | A |
+| J, K, L | X, B, Y |
+| Q, E | LB, RB |
+| Enter | START |
+
+Use `keys` to choose your own. It replaces the default keys, add `...DefaultKeys` to extend them:
+
+```javascript
+import { InputManager, DefaultKeys } from './touchme-joystick/src/input/core/InputManager.js';
+
+inputManager.createKeyboardDevice({
+  keys: {
+    ...DefaultKeys,
+    KeyF: 'RT',                     // any StandardMapping button name, or a button index
+    ArrowUp: 'RIGHT_STICK_UP',      // LEFT_STICK_ or RIGHT_STICK_ and UP, DOWN, LEFT or RIGHT
+    ArrowDown: 'RIGHT_STICK_DOWN'
+  }
+});
+```
+
+Keys are [`KeyboardEvent.code`](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code) values. They are positions on the keyboard, so WASD is in the same place on every layout. Text fields and browser shortcuts keep working.
+
+Two players can share a keyboard with one device each. A player has one device, so assigning a keyboard replaces the player's touch controls:
+
+```javascript
+const keyboard1 = inputManager.createKeyboardDevice({ keys: { KeyA: 'LEFT_STICK_LEFT', KeyD: 'LEFT_STICK_RIGHT', Space: 'A' } });
+const keyboard2 = inputManager.createKeyboardDevice({ keys: { ArrowLeft: 'LEFT_STICK_LEFT', ArrowRight: 'LEFT_STICK_RIGHT', Enter: 'A' } });
+inputManager.assignDeviceToPlayer(keyboard1.id, 0);
+inputManager.assignDeviceToPlayer(keyboard2.id, 1);
+```
+
 ## Multi-Player
 
 ```javascript
 // Player 1
 const device1 = inputManager.createOnScreenDevice({ renderer: renderer1 });
 inputManager.assignDeviceToPlayer(device1.id, 0);
-const p1_joystick = device1.createJoystick({ position: { x: 100, y: 300 } });
+const p1_joystick = device1.createJoystick({ id: 'p1_joystick', position: { x: 100, y: 300 }, size: 60 });
 
 // Player 2 - Physical gamepad auto-assigns
 inputManager.on('gamepadconnected', (e) => {
@@ -80,14 +138,24 @@ if (inputManager.isButtonPressedForPlayer(StandardMapping.buttons.A, 1)) player2
 
 ### InputManager
 
+Button state advances once per `inputManager.update()`. Call it once per frame, before reading input.
+
+Sticks read right and up as `+1`, left and down as `-1`, on every device and renderer.
+
+> **Changed:** touch joysticks on `Canvas2DRenderer` and `CompositeCanvasRenderer` used to read up as `-1`, the opposite of a gamepad. If your game was built around that, use `-stick.y` where it used `stick.y`.
+
 ```javascript
 // Devices
 createOnScreenDevice(options)         // Create touch controls
+createKeyboardDevice(options)         // Use the keyboard, options: { keys }
 assignDeviceToPlayer(deviceId, playerIndex)  // Assign device to player
+removeDevice(deviceId)                // Remove device, its controls and its player assignment
+dispose()                             // Remove every device and listener, eg: when leaving the game screen
 
 // Input queries (any device)
 isButtonPressed(button)               // button: 0-16 or 'A', 'B', 'X', 'Y', etc.
 isButtonJustPressed(button)           // True on first frame pressed
+isButtonJustReleased(button)          // True on first frame released
 getStick(stick)                       // stick: 'LEFT' or 'RIGHT', returns {x, y}
 getAxis(axis)                         // axis: 0-3 or 'LEFT_STICK_X', etc.
 
@@ -97,6 +165,10 @@ getStickForPlayer(stick, playerIndex)
 
 // Events
 on('buttondown', callback)            // {button, device, playerIndex}
+on('buttonup', callback)              // {button, duration, device, playerIndex}
+on('buttonpress', callback)           // Released before 500ms, {button, duration, device, playerIndex}
+on('buttonlongpress', callback)       // Held for 500ms, {button, duration, device, playerIndex}
+on('axischange', callback)            // When a stick value changes, {axis, value, device, playerIndex}
 on('gamepadconnected', callback)      // {device, gamepad, playerIndex}
 ```
 
@@ -115,10 +187,16 @@ createJoystick(options)              // Create visual joystick
   size: 60,                          // Size in world units
   id: 'unique-id',                   // Required unique ID
   buttonIndex: 0,                    // Usage of StandardMapping values is encouraged for Physical Gamepad support
-  label: 'A',                        // Button label
+  label: 'A',                        // Button label. By default its short name (A, LB...), '' for none
+  labelColor: 0xffffff,              // Color of the label (hex or string)
   color: 0xff0000,                   // Color (hex or string)
+  activeColor: 0xff5959,             // Only buttons: color while pressed, a lighter shade of color by default
+  knobColor: 0xffffff,               // Only joysticks: color of the knob, same as color by default
+  opacity: 0.7,                      // From 0 (invisible) to 1 (solid)
 }
 ```
+
+> **Changed:** joysticks used to ignore `color` and were always grey. Without a `color` they still are.
 
 ## Standard Mapping
 
@@ -148,9 +226,75 @@ const renderer = new Canvas2DRenderer(canvas);
 // Three.js
 import { ThreeJSRenderer } from './touchme-joystick/src/input/renderers/ThreeJSRenderer.js';
 const renderer = new ThreeJSRenderer(scene, camera, webglRenderer);
+
+// Three.js with solid 3D buttons (the scene needs lights)
+import { ThreeJSRenderer3D } from './touchme-joystick/src/input/renderers/ThreeJSRenderer3D.js';
+const renderer = new ThreeJSRenderer3D(scene, camera, webglRenderer);
 ```
 
+> **Changed:** the Three.js renderers used to ignore `label`, now they draw it. If you put your own text or icons on the buttons, use `label: ''`. Buttons without a `label` used to say A on a canvas, whatever their `buttonIndex`.
+
+The Three.js renderers place controls on the Z=0 plane and work with orthographic and perspective cameras.
+
+If you extend `AbstractRenderer` and y grows downwards in your world (like in a canvas), set `this.yDown = true` in the constructor.
+
 ## Advanced
+
+### Floating Joystick
+```javascript
+// Comes to the thumb instead of making the player look for it
+const joystick = device.createJoystick({
+  id: 'joystick',
+  position: { x: 100, y: 300 },  // where it rests when nobody touches it
+  size: 60,
+  floating: true,
+  // Optional: where it reacts to touches, in fractions of the canvas. By default the left half
+  // for the left stick and the right half for the right stick
+  area: { left: 0, right: 0.5, top: 0.3, bottom: 1 },
+  hideUntilTouched: true  // Optional: only show it while a thumb holds it, false by default
+});
+```
+Buttons inside the area go first, so they still work.
+
+### Sharp Controls on Phones
+A canvas looks blurry on high-resolution screens unless it has more pixels than its size on the page. `setSize()` takes care of that:
+```javascript
+const resize = () => {
+  renderer.setSize(window.innerWidth, window.innerHeight); // instead of canvas.width and canvas.height
+  joystick.position = { x: 90, y: window.innerHeight - 90 };
+};
+resize();
+window.addEventListener('resize', resize);
+```
+Positions, sizes and `thumbRadius` are then in page pixels, the same on every screen. Use the width and height you passed to place controls, `canvas.width` is bigger.
+
+An optional third parameter sets the pixel ratio, `window.devicePixelRatio` by default. With `CompositeCanvasRenderer` the canvas id goes first: `renderer.setSize('player1', width, height)`.
+
+For Three.js, use `setPixelRatio()` of your `WebGLRenderer`.
+
+### Sliding Over Buttons
+A finger presses the buttons it slides over, unless it's holding a joystick. To let the thumb on the joystick press them too:
+```javascript
+const device = inputManager.createOnScreenDevice({
+  renderer: renderer,
+  stickPressesButtons: true  // false by default
+});
+```
+
+> **Changed:** a thumb holding a joystick used to press buttons. If your game was built around that, use `stickPressesButtons: true`.
+
+### Deadzone
+Sticks ignore movements smaller than the deadzone, `0.1` by default. From there they grow smoothly from 0, in the exact direction of the thumb.
+```javascript
+const joystick = device.createJoystick({ id: 'joystick', position: { x: 100, y: 300 }, size: 60, deadzone: 0.05 });
+
+// Worn gamepads may need a bigger one
+inputManager.on('gamepadconnected', (e) => {
+  e.device.deadzone = 0.2;
+});
+```
+
+> **Changed:** each axis used to have its own deadzone, so sticks jumped from 0 to `0.1` and almost straight directions became exactly straight. Values at full tilt are the same, smaller ones are now a bit lower. If your game needs exactly straight directions (eg: in a menu), compare `stick.x` and `stick.y` and use the biggest.
 
 ### Joystick Gate Shape
 ```javascript
